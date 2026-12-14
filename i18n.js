@@ -176,6 +176,9 @@ const I18N = {
       missed_times: 'Ошибок: {n}',
       last: 'Последний раз:',
       mastered: 'Отметить как выученный ✓',
+      similar_title: 'Похожие задания',
+      practice_similar: 'Повторить похожие ({n}) →',
+      review_with_similar: 'Повторить всё + похожие →',
 
       /* statistics */
       stats_title: 'Ваша статистика',

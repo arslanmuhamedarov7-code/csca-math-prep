@@ -68,6 +68,7 @@
     const m = q && q.source ? QUESTION_IMAGES[q.source] : null;
     return m && m.answers ? `question-crops/${m.dir}/answers.jpg` : null;
   };
+  const similarFor = id => (typeof SIMILAR !== 'undefined' && SIMILAR[id]) ? SIMILAR[id] : [];
 
   /* ---------------- Helpers ---------------- */
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -594,6 +595,13 @@
     const rows = entries.map(([id, m]) => {
       const q = qById(id);
       if (!q) return '';
+      const simIds = similarFor(id).filter(sid => qById(sid));
+      const simHtml = simIds.length ? `
+        <div class="similar-block">
+          <div class="similar-title">${esc(ui('similar_title', 'Similar questions'))}</div>
+          <div class="similar-thumbs">${simIds.map(sid => `<img src="${qImage(qById(sid))}" alt="Similar question" loading="lazy">`).join('')}</div>
+          <button class="btn btn-soft btn-sm" data-action="practice-similar" data-id="${id}">${esc(ui('practice_similar', 'Practice similar ({n}) →', { n: simIds.length }))}</button>
+        </div>` : '';
       return `<div class="card mistake-item">
         <span class="m-icon">${m.misses}×</span>
         <div class="mistake-body">
@@ -604,6 +612,7 @@
           </div>
           ${qImage(q) ? `<img class="question-image" src="${qImage(q)}" alt="Original question" loading="lazy">` : ''}
           ${q.q ? `<div class="m-q">${esc(tq(q).q)}</div>` : ''}
+          ${simHtml}
           <button class="btn btn-soft btn-sm" data-action="clear-mistake" data-id="${id}">${esc(ui('mastered', 'Mark as mastered ✓'))}</button>
         </div>
       </div>`;
@@ -613,7 +622,7 @@
       <div class="section-head" style="margin-top:0">
         <div><h2>${esc(ui('mistakes_title', 'Mistake review'))}</h2><p>${esc(ui('revisit', '{n} questions to revisit', { n: entries.length }))}</p></div>
         <div style="display:flex;gap:8px">
-          <button class="btn btn-primary" data-action="review-mistakes">${esc(ui('review_all', 'Review all →'))}</button>
+          <button class="btn btn-primary" data-action="review-mistakes">${esc(ui('review_with_similar', 'Review all + similar →'))}</button>
           <button class="btn btn-danger btn-sm" data-action="clear-all-mistakes">${esc(ui('clear_list', 'Clear list'))}</button>
         </div>
       </div>
@@ -930,8 +939,18 @@
         break;
       }
       case 'review-mistakes': {
-        const ids = Object.keys(state.mistakes).map(Number).filter(id => qById(id));
+        const ids = [];
+        Object.keys(state.mistakes).map(Number).filter(id => qById(id)).forEach(id => {
+          if (!ids.includes(id)) ids.push(id);
+          similarFor(id).forEach(sid => { if (qById(sid) && !ids.includes(sid) && ids.length < 60) ids.push(sid); });
+        });
         startQuiz(ids, 'practice', ui('label_mistake_review', 'Mistake review'), { bank: 'review', ordered: true, count: ids.length });
+        break;
+      }
+      case 'practice-similar': {
+        const id = Number(el.dataset.id);
+        const ids = [id].concat(similarFor(id).filter(sid => qById(sid)));
+        startQuiz(ids, 'practice', ui('similar_title', 'Similar questions'), { bank: 'review', ordered: true, count: ids.length });
         break;
       }
       case 'practice-again': {
