@@ -686,8 +686,9 @@
     Object.entries(state.progress).forEach(([id, p]) => {
       const d = qById(Number(id));
       if (!d) return;
-      diff[d.difficulty].c += p.c || 0;
-      diff[d.difficulty].w += p.w || 0;
+      const key = d.difficulty && diff[d.difficulty] ? d.difficulty : 'medium';
+      diff[key].c += p.c || 0;
+      diff[key].w += p.w || 0;
     });
     const dc = diff.easy.c + diff.medium.c + diff.hard.c;
     const dw = diff.easy.w + diff.medium.w + diff.hard.w;
