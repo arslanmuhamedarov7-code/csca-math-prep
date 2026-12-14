@@ -459,6 +459,15 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .formula-card .f-note { font-size: 12.5px; color: var(--text-muted); }
 
 /* ---------- Toast & modal ---------- */
+.gate-overlay { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: rgba(10,16,35,.72); backdrop-filter: blur(8px); padding: 20px; }
+.gate-box { width: min(380px, 100%); padding: 32px; text-align: center; }
+.gate-icon { font-size: 42px; }
+.gate-box h2 { margin: 8px 0 4px; font-size: 22px; }
+.gate-box p { margin: 0 0 20px; color: var(--text-muted); font-size: 14px; }
+.gate-box input { width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: 15px; margin-bottom: 12px; }
+.gate-box input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.gate-box .btn { width: 100%; }
+.gate-error { min-height: 20px; margin-top: 10px; color: var(--danger); font-size: 13px; }
 .toast {
   position: fixed; bottom: 26px; left: 50%; transform: translate(-50%, 20px);
   padding: 12px 22px; border-radius: 12px; background: #16213b; color: #fff;
