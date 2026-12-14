@@ -40,6 +40,37 @@
     catch (e) { /* storage may be unavailable — app still works in memory */ }
   }
 
+  function exportProgress() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'csca-progress.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast(ui('progress_exported', 'Progress saved to file'));
+  }
+
+  function importProgress(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result));
+        if (!data || typeof data !== 'object' || !data.progress) throw new Error('bad');
+        const base = defaultState();
+        state = Object.assign(base, data);
+        state.settings = Object.assign(base.settings, data.settings || {});
+        if (!state.settings.lang) state.settings.lang = 'en';
+        save(); render();
+        toast(ui('progress_imported', 'Progress restored'));
+      } catch (e) {
+        toast(ui('progress_bad_file', 'Invalid progress file'));
+      }
+    };
+    reader.readAsText(file);
+  }
+
   /* ---------------- Localization ---------------- */
   const lang = () => (state.settings && state.settings.lang) || 'en';
   const ui = (key, en, vars) => {
@@ -682,7 +713,11 @@
 
     return `
       <div class="section-head" style="margin-top:0"><div><h2>${esc(ui('stats_title', 'Your statistics'))}</h2><p>${esc(ui('stats_desc', "Every answer tells a story — here's yours"))}</p></div>
-        <button class="btn btn-ghost btn-sm" data-action="reset-progress">${esc(ui('reset_progress', 'Reset progress'))}</button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-soft btn-sm" data-action="export-progress">${esc(ui('export_progress', 'Export progress ↓'))}</button>
+          <button class="btn btn-soft btn-sm" data-action="import-progress">${esc(ui('import_progress', 'Import progress ↑'))}</button>
+          <button class="btn btn-ghost btn-sm" data-action="reset-progress">${esc(ui('reset_progress', 'Reset progress'))}</button>
+        </div></div>
       <div class="stat-grid">${cards}</div>
       <div class="chart-grid" style="margin-top:18px">
         <div class="card chart-panel"><h3>${esc(ui('accuracy_topic', 'Accuracy by topic'))}</h3>${bars}</div>
@@ -1016,6 +1051,12 @@
         formulaMode = el.dataset.mode; render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
         break;
+      case 'export-progress':
+        exportProgress();
+        break;
+      case 'import-progress':
+        document.getElementById('importFile').click();
+        break;
       case 'reset-progress':
         showModal(ui('reset_title', 'Reset all progress?'), ui('reset_text', 'This deletes your answers, mistakes and session history. This cannot be undone.'),
           ui('reset_btn', 'Reset everything'), () => {
@@ -1042,6 +1083,10 @@
   });
 
   document.addEventListener('change', e => {
+    if (e.target.id === 'importFile' && e.target.files && e.target.files[0]) {
+      importProgress(e.target.files[0]);
+      e.target.value = '';
+    }
     if (e.target.id === 'timerToggle') {
       config.timer = e.target.checked;
       render();
