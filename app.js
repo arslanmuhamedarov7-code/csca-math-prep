@@ -40,80 +40,6 @@
     catch (e) { /* storage may be unavailable — app still works in memory */ }
   }
 
-  function exportProgress() {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'csca-progress.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast(ui('progress_exported', 'Progress saved to file'));
-  }
-
-  const b64u = bytes => btoa(String.fromCharCode.apply(null, bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const unb64u = s => {
-    const t = s.replace(/-/g, '+').replace(/_/g, '/');
-    return Uint8Array.from(atob(t + '='.repeat((4 - t.length % 4) % 4)), c => c.charCodeAt(0));
-  };
-  async function deriveKey(login, password, salt) {
-    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(login + ':' + password), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
-      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  }
-  async function makeSyncCode(login, password) {
-    if (!window.crypto || !crypto.subtle) return null;
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const key = await deriveKey(login, password, salt);
-    const enc = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key,
-      new TextEncoder().encode(JSON.stringify(state))));
-    return 'CSCA1.' + b64u(salt) + '.' + b64u(iv) + '.' + b64u(enc);
-  }
-  async function readSyncCode(code, login, password) {
-    const parts = code.trim().split('.');
-    if (parts.length !== 4 || parts[0] !== 'CSCA1') throw new Error('bad');
-    const key = await deriveKey(login, password, unb64u(parts[1]));
-    const dec = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64u(parts[2]) }, key, unb64u(parts[3]));
-    return JSON.parse(new TextDecoder().decode(dec));
-  }
-  function openSyncModal(kind, presetCode) {
-    const isCreate = kind === 'create';
-    modalEl.innerHTML = `<div class="modal-box">
-      <h3>${esc(ui(isCreate ? 'sync_create' : 'sync_restore', isCreate ? 'Create sync code' : 'Restore from code'))}</h3>
-      <p>${esc(ui('sync_code_hint', 'Save this code and move it to another device. Without the login and password it is useless.'))}</p>
-      <input id="syncLogin" class="search-input" style="margin-bottom:10px" placeholder="${esc(ui('sync_login', 'Login'))}">
-      <input id="syncPass" class="search-input" type="password" style="margin-bottom:10px" placeholder="${esc(ui('sync_password', 'Password'))}">
-      ${isCreate ? '' : `<textarea id="syncCode" class="search-input" rows="4" style="margin-bottom:10px;resize:vertical">${esc(presetCode || '')}</textarea>`}
-      <div id="syncResult" class="small" style="word-break:break-all;margin-bottom:12px"></div>
-      <div class="modal-actions">
-        <button class="btn btn-ghost" data-action="sync-close">${esc(ui('cancel', 'Cancel'))}</button>
-        <button class="btn btn-primary" data-action="${isCreate ? 'sync-do-create' : 'sync-do-restore'}">${esc(ui(isCreate ? 'sync_make' : 'sync_apply', isCreate ? 'Create code' : 'Restore'))}</button>
-      </div>
-    </div>`;
-    modalEl.classList.remove('hidden');
-  }
-
-  function importProgress(file) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const data = JSON.parse(String(reader.result));
-        if (!data || typeof data !== 'object' || !data.progress) throw new Error('bad');
-        const base = defaultState();
-        state = Object.assign(base, data);
-        state.settings = Object.assign(base.settings, data.settings || {});
-        if (!state.settings.lang) state.settings.lang = 'en';
-        save(); render();
-        toast(ui('progress_imported', 'Progress restored'));
-      } catch (e) {
-        toast(ui('progress_bad_file', 'Invalid progress file'));
-      }
-    };
-    reader.readAsText(file);
-  }
-
   /* ---------------- Localization ---------------- */
   const lang = () => (state.settings && state.settings.lang) || 'en';
   const ui = (key, en, vars) => {
@@ -757,13 +683,7 @@
 
     return `
       <div class="section-head" style="margin-top:0"><div><h2>${esc(ui('stats_title', 'Your statistics'))}</h2><p>${esc(ui('stats_desc', "Every answer tells a story — here's yours"))}</p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-soft btn-sm" data-action="export-progress">${esc(ui('export_progress', 'Export progress ↓'))}</button>
-          <button class="btn btn-soft btn-sm" data-action="import-progress">${esc(ui('import_progress', 'Import progress ↑'))}</button>
-          <button class="btn btn-primary btn-sm" data-action="sync-create">${esc(ui('sync_create', 'Sync code ↑'))}</button>
-          <button class="btn btn-primary btn-sm" data-action="sync-restore">${esc(ui('sync_restore', 'Restore by code ↓'))}</button>
-          <button class="btn btn-ghost btn-sm" data-action="reset-progress">${esc(ui('reset_progress', 'Reset progress'))}</button>
-        </div></div>
+        <button class="btn btn-ghost btn-sm" data-action="reset-progress">${esc(ui('reset_progress', 'Reset progress'))}</button></div>
       <div class="stat-grid">${cards}</div>
       <div class="chart-grid" style="margin-top:18px">
         <div class="card chart-panel"><h3>${esc(ui('accuracy_topic', 'Accuracy by topic'))}</h3>${bars}</div>
@@ -1097,61 +1017,6 @@
         formulaMode = el.dataset.mode; render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
         break;
-      case 'export-progress':
-        exportProgress();
-        break;
-      case 'import-progress':
-        document.getElementById('importFile').click();
-        break;
-      case 'sync-create':
-        openSyncModal('create');
-        break;
-      case 'sync-restore':
-        openSyncModal('restore');
-        break;
-      case 'sync-close':
-        closeModal();
-        break;
-      case 'sync-do-create': {
-        const login = document.getElementById('syncLogin').value.trim();
-        const password = document.getElementById('syncPass').value;
-        if (!login || !password) { toast(ui('sync_error', 'Check the code, login and password')); break; }
-        try {
-          const code = await makeSyncCode(login, password);
-          if (!code) { toast(ui('sync_no_crypto', 'Open the public HTTPS version to use encryption')); break; }
-          document.getElementById('syncResult').textContent = code;
-          document.getElementById('syncResult').dataset.code = code;
-          const copy = document.createElement('button');
-          copy.className = 'btn btn-soft btn-sm';
-          copy.textContent = ui('sync_copy', 'Copy code');
-          copy.dataset.action = 'sync-copy';
-          document.getElementById('syncResult').appendChild(document.createElement('br'));
-          document.getElementById('syncResult').appendChild(copy);
-          toast(ui('sync_created', 'Sync code created'));
-        } catch (e) { toast(ui('sync_error', 'Check the code, login and password')); }
-        break;
-      }
-      case 'sync-copy': {
-        const code = document.getElementById('syncResult').dataset.code || '';
-        try { await navigator.clipboard.writeText(code); toast('Copied'); }
-        catch (e) { toast('Copy manually'); }
-        break;
-      }
-      case 'sync-do-restore': {
-        const login = document.getElementById('syncLogin').value.trim();
-        const password = document.getElementById('syncPass').value;
-        const code = document.getElementById('syncCode').value;
-        try {
-          const data = await readSyncCode(code, login, password);
-          if (!data || typeof data !== 'object' || !data.progress) throw new Error('bad');
-          const base = defaultState();
-          state = Object.assign(base, data);
-          state.settings = Object.assign(base.settings, data.settings || {});
-          save(); closeModal(); render();
-          toast(ui('sync_done', 'Progress restored'));
-        } catch (e) { toast(ui('sync_error', 'Check the code, login and password')); }
-        break;
-      }
       case 'reset-progress':
         showModal(ui('reset_title', 'Reset all progress?'), ui('reset_text', 'This deletes your answers, mistakes and session history. This cannot be undone.'),
           ui('reset_btn', 'Reset everything'), () => {
@@ -1178,10 +1043,6 @@
   });
 
   document.addEventListener('change', e => {
-    if (e.target.id === 'importFile' && e.target.files && e.target.files[0]) {
-      importProgress(e.target.files[0]);
-      e.target.value = '';
-    }
     if (e.target.id === 'timerToggle') {
       config.timer = e.target.checked;
       render();
@@ -1216,7 +1077,4 @@
   });
 
   render();
-
-  const syncParam = new URLSearchParams(location.search).get('sync');
-  if (syncParam) openSyncModal('restore', syncParam);
 })();
