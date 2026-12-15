@@ -100,4 +100,5 @@ const QUESTION_IMAGES = {
   "questions": 0,
   "answers": false
  }
+  "Mock Exam 10 на английском": { dir: "d21", questions: 48, answers: true },
 };
