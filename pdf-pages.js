@@ -99,6 +99,6 @@ const PDF_DOCS = [
   "id": "d20",
   "name": "Формулы__7_.pdf",
   "count": 27
- }
+ },
   { id: "d21", name: "Mock Exam 10 на английском.pdf", count: 13 },
 ];
