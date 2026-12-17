@@ -6,7 +6,7 @@
   'use strict';
 
   const STORAGE_KEY = 'csca-math-prep-v1';
-  const ALL_QUESTIONS = QUESTIONS.concat(EXAM_BANK, MOCK_BANK, CROP_BANK);
+  const ALL_QUESTIONS = QUESTIONS.concat(EXAM_BANK, MOCK_BANK, CROP_BANK, FORMULA_TEST);
   const QMAP = Object.fromEntries(ALL_QUESTIONS.map(q => [q.id, q]));
   const TMAP = Object.fromEntries(TOPICS.map(t => [t.id, t]));
 
@@ -51,7 +51,7 @@
   const dlabel = d => lang() === 'ru' ? I18N.ru.difficulties[d] : DIFFICULTIES[d].label;
   const tq = q => {
     if (lang() !== 'ru') return q;
-    const x = I18N.ru.questions[q.id];
+    const x = I18N.ru.questions[q.id] || (I18N.ru.formulaQuestions && I18N.ru.formulaQuestions[q.id]);
     return x ? Object.assign({}, q, { q: x.q, options: x.options, exp: x.exp }) : q;
   };
   const expText = q => (lang() === 'ru' && q.id >= 1000)
@@ -701,7 +701,20 @@
       <div class="choice-row" style="margin-bottom:18px">
         <button class="choice ${formulaMode === 'sheet' ? 'selected' : ''}" data-action="formula-mode" data-mode="sheet">${esc(ui('formula_tab_sheet', 'Formula sheet'))}</button>
         <button class="choice ${formulaMode === 'archive' ? 'selected' : ''}" data-action="formula-mode" data-mode="archive">${esc(ui('formula_tab_archive', 'Archive (27 pages)'))}</button>
+        <button class="choice ${formulaMode === 'test' ? 'selected' : ''}" data-action="formula-mode" data-mode="test">${esc(ui('formula_tab_test', 'Formula test'))}</button>
       </div>`;
+
+    if (formulaMode === 'test') {
+      return `
+        <div class="section-head" style="margin-top:0"><div><h2>${esc(ui('formula_tab_test', 'Formula test'))}</h2><p>${esc(ui('formula_test_desc', '35 questions from your formula booklet. Each answer shows an explanation.'))}</p></div></div>
+        ${modeTabs}
+        <div class="card panel" style="text-align:center;padding:40px 20px">
+          <div style="font-size:52px">🧮</div>
+          <h3 style="margin:12px 0 6px">${esc(ui('formula_tab_test', 'Formula test'))}</h3>
+          <p class="muted">${esc(ui('formula_test_desc', '35 questions from your formula booklet. Each answer shows an explanation.'))}</p>
+          <button class="btn btn-primary btn-lg" data-action="start-formula-test">${esc(ui('formula_test_start', 'Start formula test →'))}</button>
+        </div>`;
+    }
 
     if (formulaMode === 'archive') {
       const quick = FORMULA_PAGES.map(p => `
@@ -956,7 +969,7 @@
       }
       case 'practice-again': {
         if (quiz && quiz.meta) {
-          const bank = quiz.meta.bank === 'crop' ? CROP_BANK : quiz.meta.bank === 'mock' ? MOCK_BANK : EXAM_BANK;
+          const bank = quiz.meta.bank === 'crop' ? CROP_BANK : quiz.meta.bank === 'mock' ? MOCK_BANK : quiz.meta.bank === 'formula' ? FORMULA_TEST : EXAM_BANK;
           let ids = bank.filter(q => quiz.meta.source === 'all' || q.source === quiz.meta.source).map(q => q.id);
           if (quiz.meta.bank === 'crop') ids.sort((a, b) => qById(a).num - qById(b).num);
           else ids = shuffle(ids).slice(0, quiz.meta.count);
@@ -1017,6 +1030,11 @@
         formulaMode = el.dataset.mode; render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
         break;
+      case 'start-formula-test': {
+        const ids = FORMULA_TEST.map(q => q.id);
+        startQuiz(ids, 'practice', ui('formula_tab_test', 'Formula test'), { bank: 'formula', ordered: true, count: ids.length });
+        break;
+      }
       case 'reset-progress':
         showModal(ui('reset_title', 'Reset all progress?'), ui('reset_text', 'This deletes your answers, mistakes and session history. This cannot be undone.'),
           ui('reset_btn', 'Reset everything'), () => {
