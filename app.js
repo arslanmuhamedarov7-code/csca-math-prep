@@ -725,7 +725,7 @@
             <strong>${esc(lang() === 'ru' ? p.ru : p.en)}</strong>
             <span class="faint">${esc(ui('formula_page', 'Page {n}', { n: p.p }))}</span>
           </div>
-          <img src="formulas/page-${String(p.p).padStart(2, '0')}.png" alt="${esc(p.en)}" loading="lazy">
+          <img src="formulas/page-${String(p.p).padStart(2, '0')}.png" alt="${esc(p.en)}" onerror="this.onerror=null;this.src=this.src.split('?')[0]+'?retry=1'">
         </div>`).join('');
       return `
         <div class="section-head" style="margin-top:0"><div><h2>${esc(ui('formulas_title', 'Formula sheet'))}</h2><p>${esc(ui('formulas_desc', 'Key CSCA maths formulas with Chinese terms for bilingual study'))}</p></div></div>
