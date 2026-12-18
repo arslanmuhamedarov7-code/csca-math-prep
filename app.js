@@ -70,6 +70,43 @@
   };
   const similarFor = id => (typeof SIMILAR !== 'undefined' && SIMILAR[id]) ? SIMILAR[id] : [];
 
+  const SYMBOLS = [
+    ['∈', 'принадлежит (элемент множества)', 'belongs to (element of a set)'],
+    ['∉', 'не принадлежит', 'not an element of'],
+    ['⊆', 'является подмножеством', 'is a subset of'],
+    ['⊂', 'строгое подмножество', 'proper subset of'],
+    ['∩', 'пересечение (общие элементы)', 'intersection (common elements)'],
+    ['∪', 'объединение (все элементы)', 'union (all elements)'],
+    ['∅', 'пустое множество', 'empty set'],
+    ['ℕ', 'натуральные числа', 'natural numbers'],
+    ['ℤ', 'целые числа', 'integers'],
+    ['ℚ', 'рациональные числа', 'rational numbers'],
+    ['ℝ', 'действительные числа', 'real numbers'],
+    ['√', 'квадратный корень', 'square root'],
+    ['∛', 'кубический корень', 'cube root'],
+    ['²', 'в квадрате (степень 2)', 'squared (power 2)'],
+    ['³', 'в кубе (степень 3)', 'cubed (power 3)'],
+    ['ⁿ', 'в n-й степени', 'to the power n'],
+    ['π', 'число пи ≈ 3,14', 'pi ≈ 3.14'],
+    ['≠', 'не равно', 'not equal to'],
+    ['≤', 'меньше или равно', 'less than or equal to'],
+    ['≥', 'больше или равно', 'greater than or equal to'],
+    ['Σ', 'сумма', 'sum'],
+    ['Δ', 'дискриминант / разность', 'discriminant / difference'],
+    ['⁻¹', 'обратная функция / обратное число', 'inverse function / reciprocal'],
+    ['⇒', 'следует', 'implies'],
+    ['⊥', 'перпендикулярно', 'perpendicular'],
+    ['∥', 'параллельно', 'parallel']
+  ];
+  const symbolHint = q => {
+    if (!q || q.id < 4000) return '';
+    const t = tq(q);
+    const text = t.q + ' ' + (t.options || []).join(' ');
+    const used = SYMBOLS.filter(([s]) => text.includes(s)).map(([s, ru, en]) =>
+      lang() === 'ru' ? `${s} — ${ru}` : `${s} — ${en}`);
+    return used.length ? used.join(' · ') : '';
+  };
+
   /* ---------------- Helpers ---------------- */
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
@@ -448,6 +485,7 @@
           ${qImage(q) ? `<img class="question-image" src="${qImage(q)}" alt="Original question" loading="lazy">
           ${q.q ? `<details class="text-toggle"><summary>${esc(ui('show_text', 'Show question text'))}</summary><p class="question-text">${esc(q.q)}</p></details>` : ''}`
             : `<p class="question-text">${esc(q.q)}</p>`}
+          ${symbolHint(q) ? `<div class="symbol-hint"><strong>${esc(ui('symbols_in_question', 'Symbols in this question'))}:</strong> ${esc(symbolHint(q))}</div>` : ''}
           <div class="options">${options}</div>
           ${feedback}
           ${footer}
@@ -713,6 +751,13 @@
           <h3 style="margin:12px 0 6px">${esc(ui('formula_tab_test', 'Formula test'))}</h3>
           <p class="muted">${esc(ui('formula_test_desc', '35 questions from your formula booklet. Each answer shows an explanation.'))}</p>
           <button class="btn btn-primary btn-lg" data-action="start-formula-test">${esc(ui('formula_test_start', 'Start formula test →'))}</button>
+        </div>
+        <div class="card panel" style="margin-top:16px">
+          <details>
+            <summary style="cursor:pointer;font-weight:700">${esc(ui('symbols_title', 'Symbols used in the test'))}</summary>
+            <p class="muted small" style="margin:12px 0">${esc(ui('symbols_note', 'If you do not understand a sign, look here. Each question also shows the signs it uses.'))}</p>
+            <div class="symbol-grid">${SYMBOLS.map(([s, ru, en]) => `<div><strong>${esc(s)}</strong> — ${esc(lang() === 'ru' ? ru : en)}</div>`).join('')}</div>
+          </details>
         </div>`;
     }
 
@@ -725,7 +770,7 @@
             <strong>${esc(lang() === 'ru' ? p.ru : p.en)}</strong>
             <span class="faint">${esc(ui('formula_page', 'Page {n}', { n: p.p }))}</span>
           </div>
-          <img src="formulas/page-${String(p.p).padStart(2, '0')}.png" alt="${esc(p.en)}" onerror="this.onerror=null;this.src=this.src.split('?')[0]+'?retry=1'">
+          <img src="${FORMULA_IMAGES[p.p]}" alt="${esc(p.en)}">
         </div>`).join('');
       return `
         <div class="section-head" style="margin-top:0"><div><h2>${esc(ui('formulas_title', 'Formula sheet'))}</h2><p>${esc(ui('formulas_desc', 'Key CSCA maths formulas with Chinese terms for bilingual study'))}</p></div></div>
